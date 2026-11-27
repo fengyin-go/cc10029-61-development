@@ -20,8 +20,8 @@ export type ModuleMeta = {
   metrics: string[]
 }
 
-export type PageResult = {
-  items: EntryRow[]
+export type PageResult<T = EntryRow> = {
+  items: T[]
   total: number
   page: number
   size: number
@@ -30,6 +30,23 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow
+}
+
+/** 跨学期交接检索结果行：在任务字段之外附带原会期与办理资格判定。 */
+export type CarriedRow = EntryRow & {
+  原会期: string
+  会议主题: string
+  原纪要状态: string
+  交接单: number | null
+  交接单状态: string
+  接任教师: string
+  交接材料: string
+  接续任务: string
+  资格阶段: string
+  原人可提交材料: boolean
+  接任人可继续执行: boolean
+  办理资格提示: string
 }
 
 export type OverviewResult = {

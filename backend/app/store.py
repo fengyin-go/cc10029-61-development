@@ -6,7 +6,24 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.config import settings
 from app.seed import SEED_ROWS
+
+# 跨学期交接需要在既有模块上补齐的字段；老数据按当前学期/空值兜底，保持兼容。
+_SEMANTIC_DEFAULTS: dict[str, dict[str, str]] = {
+    "review_meeting": {
+        "关联学期": settings.current_semester,
+        "关联课程": "",
+        "原认领教师": "",
+    },
+    "improve_task": {
+        "关联学期": settings.current_semester,
+        "关联课程": "",
+        "来源纪要": "",
+        "原认领教师": "",
+        "来源交接单": "",
+    },
+}
 
 
 class Store:
@@ -14,6 +31,12 @@ class Store:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
         }
+        # 跨学期交接单独立成表，由 handover 领域服务管理。
+        self._tables.setdefault("handover", [])
+        for module, defaults in _SEMANTIC_DEFAULTS.items():
+            for row in self._tables.get(module, []):
+                for field, default in defaults.items():
+                    row.setdefault(field, default)
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)

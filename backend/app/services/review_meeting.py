@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.config import settings
 from app.services.base import BaseModuleService
 from app.store import store
 
@@ -11,7 +12,10 @@ class ReviewMeetingService(BaseModuleService):
     MODULE = "review_meeting"
     ENTITY = "会议纪要"
     OPERATION_TERM = "签认纪要"
-    LIST_FIELDS = ["会议主题", "参会人员", "召开日期", "决议事项", "分歧观点", "记录人员", "下次会议", "备注说明"]
+    LIST_FIELDS = [
+        "会议主题", "参会人员", "召开日期", "决议事项", "分歧观点",
+        "记录人员", "下次会议", "关联学期", "关联课程", "原认领教师", "备注说明",
+    ]
     REQUIRED_FIELDS = ["会议主题", "参会人员", "召开日期"]
     STATUS_ORDER = ["草稿", "待签认", "已签认", "已分发"]
     ACTION_RULES = {"签认纪要": "已签认", "提出异议": "草稿", "分发给教师": "已分发"}
@@ -45,7 +49,11 @@ class ReviewMeetingService(BaseModuleService):
         return result_entry, message
 
     def _maybe_create_improve_task(self, theme: str, resolution: str, meeting_id: int) -> None:
-        """根据会议决议创建诊改任务：幂等保护，不重复创建。"""
+        """根据会议决议创建诊改任务：幂等保护，不重复创建。
+
+        任务继承纪要的会期（关联学期）、课程与原认领教师，
+        并以 meeting:<id> 回链原纪要，供跨学期交接检索与回查。
+        """
         task_rows = store.rows("improve_task")
         # 幂等检查
         for row in task_rows:
@@ -53,12 +61,13 @@ class ReviewMeetingService(BaseModuleService):
             if f"meeting:{meeting_id}" in existing_desc:
                 return
 
+        meeting = store.find("review_meeting", meeting_id) or {}
         new_id = max((int(r.get("id", 0)) for r in task_rows), default=0) + 1
         task_rows.append({
             "id": new_id,
             "任务描述": f"会议决议：{theme} [meeting:{meeting_id}]",
             "承接方案": resolution,
-            "执行人员": "",
+            "执行人员": meeting.get("原认领教师", "") or "",
             "起止日期": "",
             "验收标准": "",
             "督办人员": "",
@@ -67,4 +76,9 @@ class ReviewMeetingService(BaseModuleService):
             "status": "待认领",
             "pending": True,
             "abnormal": False,
+            "关联学期": meeting.get("关联学期") or settings.current_semester,
+            "关联课程": meeting.get("关联课程", ""),
+            "来源纪要": f"meeting:{meeting_id}",
+            "原认领教师": meeting.get("原认领教师", ""),
+            "来源交接单": "",
         })

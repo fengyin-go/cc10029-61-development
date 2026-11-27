@@ -11,12 +11,15 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/HandoverView.vue       跨学期决议交接检索与接续办理
+│   ├── src/data/modules.ts              业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/handover.py 跨学期交接专用检索与流转接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/handover.py 跨学期决议交接领域服务
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -70,6 +73,21 @@ npm run dev
 | 教学资源申请 | `resource_apply` | 资源申请 | 申请资源、用途说明、使用时间 |
 | 质量简报 | `quality_report` | 质量简报 | 覆盖学期、教学质量概况、突出问题 |
 | 教材选用 | `textbook_select` | 选用单 | 教材名称、主编、出版社 |
+| 跨学期交接 | `handover` | 交接单 | 原会期、关联课程、原/接任教师、接续任务 |
+
+### 跨学期决议交接
+
+新任教师可在「跨学期交接」（`/handover`）检索上一学期复盘会议遗留的未办决议：
+
+- 接口 `GET /api/handover/carried` 只返回上一学期（`settings.previous_semester`）未结案的诊改任务，
+  支持按原会期（`meeting_id`）、课程（`course`）、状态、关键词筛选；上一学期已结案的纪要仍在
+  复盘会议模块按原会期调阅，不进入交接检索。
+- 凭原决议 `POST /api/handover` 生成接续待办（交接单），交接单回链原纪要（`meeting:<id>`），
+  来源任务随即冻结；交接期间同一任务只允许一位实际办理人，重复发起返回 409。
+- 有原认领教师时，须先 `提交交接材料` 才能 `完成交接`；无人认领的遗留项无材料环节，可直接办结。
+- 完成交接后生成本学期接续诊改任务（回链原会期与交接单），原任务结案为「已交接」，
+  接任教师到诊改任务模块领用；回查原纪要始终显示当时认领的教师。
+- 同名课程跨两个学期时，任务以 `关联学期` 区分上学期遗留项与本学期原生任务。
 
 ## 约定
 
